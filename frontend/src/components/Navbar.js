@@ -30,7 +30,7 @@ export default function Navbar() {
 
         <div className="navbar-right">
           <Link to="/login">{lang === "vi" ? "Đăng nhập" : "Login"}</Link>
-          <Link to="/register">{lang === "vi" ? "Đăng ký" : "Register"}</Link>
+          <Link to="/signup">{lang === "vi" ? "Đăng ký" : "Register"}</Link>
           <button className="navbar-lang" onClick={toggleLang}>
             {lang === "vi" ? (
               <>

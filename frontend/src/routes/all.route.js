@@ -6,6 +6,8 @@ import MovieDetail from "../pages/MovieDetail";
 import Booking from "../pages/Booking";
 import Checkout from "../pages/Checkout";
 import Profile from "../pages/Profile";
+import Login from "../pages/Login"; 
+import Signup from "../pages/Signup";
 
 export const router = createBrowserRouter([
   { path: "/", element: <MainLayout><Home /></MainLayout> },
@@ -13,4 +15,6 @@ export const router = createBrowserRouter([
   { path: "/booking/:id", element: <MainLayout><Booking /></MainLayout> },
   { path: "/checkout", element: <MainLayout><Checkout /></MainLayout> },
   { path: "/profile", element: <MainLayout><Profile /></MainLayout> },
+  { path: "/login", element: <MainLayout><Login /></MainLayout> }, 
+  { path: "/signup", element: <MainLayout><Signup /></MainLayout> },
 ]);

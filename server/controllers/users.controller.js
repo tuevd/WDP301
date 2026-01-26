@@ -1,109 +1,92 @@
-// const Products = require('../models/Product');
-// const Orders = require('../models/Orders');
-// const Customers = require('../models/Customer');
+const User = require("../models/users");
+const bcrypt = require("bcrypt");
+const jwt = require("jsonwebtoken");
 
-// exports.getOrderById = async (req, res) => {
-//   try {
-//     const {orderId} = req.params;
-//     const orders = await Orders.find({_id:orderId})
-//    .populate("customer_id")
-//    .populate("items.product_id")
+// Đăng ký người dùng mới
+exports.register = async (req, res) => {
+  try {
+    const { email, fullName, gender, password, dob, idCard, phone, address } =
+      req.body;
 
-//     const formatOrder = orders.map(b => ({
-//       _id: b._id,
-//       customer:{
-//             name:b.customer_id?.name,
-//             phone:b.customer_id?.phone,
-//            },
-//       items:b.items.map(p=>({
-//                product:p.product_id?.name,
-//                quantity:p.quantity,
-//                price_at_order:p.price_at_order,
-               
-//            })),
-//       total_amount:b.total_amount,
-//       status: b.status,
-//       order_date:b.order_date
-//     }));
-//   if(!orders){
-//             return res.status(400).json({message: 'Order not found'});
-//         }
-//     res.status(200).json(formatOrder);
-//   } catch (error) {
-//     res.status(400).json({ error: error.message });
-//   }
-// };
+    const existingUser = await User.findOne({ email });
+    if (existingUser)
+      return res.status(400).json({ message: "Email đã tồn tại" });
 
-// const formatDate = (date) => {
-//   const d = new Date(date);
-//   const month = String(d.getMonth() + 1).padStart(2, "0");
-//   const day = String(d.getDate()).padStart(2, "0");
-//   const year = d.getFullYear();
-//   const hours = String(d.getHours()).padStart(2, "0");
-//   const minutes = String(d.getMinutes()).padStart(2, "0");
+    const passwordHash = await bcrypt.hash(password, 10);
 
-//   return `${year}-${month}-${day}`;
-// };
-// exports.getDaily = async (req,res) => {
-//     try{
-//         const sale = await Orders.find()
-        
-    
-//         const formatsale=sale.map(c=>({
-           
-//            total_sales:c.total_amount,
+    const newUser = new User({
+      email,
+      fullName,
+      gender,
+      passwordHash,
+      dob,
+      idCard,
+      phone,
+      address,
+      role: "Customer",
+      status: "Active",
+    });
 
-//            date: formatDate(c.order_date),
-          
-//         }))
-//         res.status(200).json(formatsale)
-//     } catch(error){
-//         res.status(400).json({error:error.message})
-//     }
-// }
-// exports.createOrders = async (req, res) => {
-//   try {
-//     const { customer_id, items,quantity, payment_method } = req.body;
+    await newUser.save();
+    res.status(201).json({ message: "Đăng ký thành công" });
+  } catch (error) {
+    res.status(500).json({ message: "Lỗi server", error });
+  }
+};
 
-//     const newOrder = new Orders({
-//       customer_id,
-//       items,
-//       quantity,
-//       payment_method,
-      
-//     });
+// Đăng nhập
+exports.login = async (req, res) => {
+  try {
+    const { email, password } = req.body;
 
-//     const savedOrder = await newOrder.save();
+    const user = await User.findOne({ email });
+    if (!user)
+      return res.status(404).json({ message: "Không tìm thấy người dùng" });
 
-//     // Populate để trả về đầy đủ thông tin
-//     const populatedOrder = await Orders.findById(savedOrder._id)
-//       .populate("customer_id")
-//       .populate({
-//         path: "items.product_id",
-        
-//       });
+    const isMatch = await bcrypt.compare(password, user.passwordHash);
+    if (!isMatch) return res.status(401).json({ message: "Sai mật khẩu" });
 
-//     // Format dữ liệu trả về
-//     const formatted = {
+    const token = jwt.sign(
+      { userId: user._id, role: user.role },
+      process.env.JWT_SECRET,
+      {
+        expiresIn: "1d",
+      },
+    );
 
-//       message:"Order created successfully",
-//       order_id:populatedOrder._id,
-//       updated_products: populatedOrder.items.map(c => ({
-//         name: c.product_id?.name,
-//         stock: c.product_id?.stock,
-        
-//       })),
-//       total_amount: 75000000,
-      
-//     };
-// if(!customer_id){
-//             return res.status(400).json({message: 'Customer not found'});
-//         }
-// // if(!items || !quantity){
-// //             return res.status(400).json({message: 'Items required'});
-// //         }
-//     res.status(201).json(formatted);
-//   } catch (error) {
-//     res.status(400).json({ error: error.message });
-//   }
-// };
+    res.status(200).json({ message: "Đăng nhập thành công", token });
+  } catch (error) {
+    res.status(500).json({ message: "Lỗi server", error });
+  }
+};
+
+// Lấy thông tin người dùng
+exports.getProfile = async (req, res) => {
+  try {
+    const user = await User.findById(req.user.userId).select("-passwordHash");
+    if (!user)
+      return res.status(404).json({ message: "Không tìm thấy người dùng" });
+
+    res.status(200).json(user);
+  } catch (error) {
+    res.status(500).json({ message: "Lỗi server", error });
+  }
+};
+
+// Cập nhật thông tin người dùng
+exports.updateProfile = async (req, res) => {
+  try {
+    const updates = req.body;
+    if (updates.password) {
+      updates.passwordHash = await bcrypt.hash(updates.password, 10);
+      delete updates.password;
+    }
+
+    const updatedUser = await User.findByIdAndUpdate(req.user.userId, updates, {
+      new: true,
+    });
+    res.status(200).json({ message: "Cập nhật thành công", updatedUser });
+  } catch (error) {
+    res.status(500).json({ message: "Lỗi server", error });
+  }
+};
